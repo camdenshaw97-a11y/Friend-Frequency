@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#F04E23">
+<meta name="robots" content="noindex">
+<title>Friend Frequency</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="phone">
+<div id="offline" class="offline hide">Reconnecting…</div>
+<div id="app" class="app"></div>
+<script src="rules.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var G = window.Game, R = window.Rules, $ = G.$, esc = G.esc;
+  var app = $('#app');
+  var seat = G.store.get('ff.seat', null);
+  var backup = G.store.get('ff.backup', null);       // the sealed copy of the room: with no TV, a phone hands it back after a restart
+  var urlCode = (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (seat && urlCode && seat.code !== urlCode) seat = null;          // scanned a different game's code
+  var S = null, joinErr = '', waiting = !!seat, rejoinTries = 0, triedRestore = false;
+  var lastHtml = null, lastKey = '', dialCtl = null, sentAt = 0, lastStep = -1, lastCount = -1, revealAt = {};
+
+  var conn = G.connect({
+    hello: function () { triedRestore = false; return seat ? { t: 'rejoin', code: seat.code, id: seat.id, token: seat.token } : null; },
+    onStatus: function (up) { $('#offline').classList.toggle('hide', up); },
+    onMessage: onMessage
+  });
+  G.stayAwake();
+  G.onSheetClose = function (w) { if (w === adminWrap) adminWrap = null; };
+
+  function rejoin() { if (seat) conn.send({ t: 'rejoin', code: seat.code, id: seat.id, token: seat.token }); }
+  function forget() { seat = null; S = null; waiting = false; G.store.del('ff.seat'); }
+  function onMessage(m) {
+    if (m.t === 'seated') {
+      seat = { code: m.code, id: m.id, token: m.token, name: m.name };
+      G.store.set('ff.seat', seat); G.store.set('ff.name', m.name);
+      waiting = false; rejoinTries = 0; joinErr = ''; G.closeSheets();
+      return;
+    }
+    if (m.t === 'state') { S = m; G.sync(m); draw(); return refreshAdmin(); }
+    if (m.t === 'dial') { if (S && S.round) { S.round.dial = m.v; if (!dialCtl || !dialCtl.held()) G.setNeedle(app, m.v); } return; }
+    if (m.t === 'backup') { backup = { code: m.code, blob: m.blob }; return G.store.set('ff.backup', backup); }
+    if (m.t === 'restored') { return m.ok ? rejoin() : setTimeout(rejoin, 2000); }
+    if (m.t === 'adminOk') { if (S && S.you) S.you.admin = true; G.closeSheets(); return adminPanel(); }
+    if (m.t === 'adminNo') { var pe = document.getElementById('pinErr'); if (pe) { pe.textContent = m.msg; var pi = document.getElementById('pinIn'); if (pi) { pi.value = ''; pi.focus(); } } else G.toast(m.msg); return; }
+    if (m.t === 'nope') {
+      if (m.why === 'noroom' && seat && rejoinTries < 25) {
+        // The server may have just restarted. Hand the room back if this phone holds a copy; if not, another screen will.
+        rejoinTries++; waiting = true; draw();
+        if (!triedRestore && backup && backup.code === seat.code) { triedRestore = true; return conn.send({ t: 'restore', code: seat.code, id: seat.id, token: seat.token, blob: backup.blob }); }
+        return setTimeout(rejoin, 2000);
+      }
+      if (m.why === 'noroom' || m.why === 'noseat') { if (seat) urlCode = urlCode || seat.code; forget(); }
+      joinErr = m.msg || '';
+      var he = document.getElementById('hostErr'); if (he && m.msg) { he.textContent = m.msg; return; }
+      if (S && m.msg) return G.toast(m.msg);
+      return draw();
+    }
+    if (m.t === 'left' || m.t === 'bumped') {
+      forget();
+      joinErr = m.t === 'bumped' ? 'This seat was opened on another phone.' : m.why === 'kicked' ? 'You were removed from the game.' : '';
+      G.closeSheets();
+      return draw();
+    }
+    if (m.t === 'fx') return fx(m);
+  }
+  // With a TV in the room the TV makes the noise; without one, every phone does.
+  function fx(m) {
+    if (!S || !S.you) return;
+    var s = G.sound, loud = !S.tvOn, role = S.you.role;
+    if (m.k === 'ended') return G.toast('The host ended the game.');
+    if (m.k === 'clue' && role !== 'psychic') G.buzz(60);
+    if (m.k === 'locked' && role === 'caller') G.buzz([60, 60, 60]);
+    if (m.k === 'reveal') G.buzz(m.pts ? [40, 1300, 120] : [40, 1300, 30, 60, 30]);
+    if (!loud) return;
+    if (m.k === 'join') s.join(); else if (m.k === 'start') s.start(); else if (m.k === 'picked') s.picked(); else if (m.k === 'clue') s.clue();
+    else if (m.k === 'lock') s.lock(); else if (m.k === 'unlock') s.unlock(); else if (m.k === 'locked') s.locked(); else if (m.k === 'side') s.side();
+    else if (m.k === 'round') s.round(); else if (m.k === 'reveal') s.reveal(m.pts, m.bull);
+    else if (m.k === 'over') { s.over(); if (m.won) setTimeout(function () { G.confetti(); }, 300); }
+  }
+  function act(m) { if (!conn.send(m)) G.toast('Not connected. One moment…'); }
+  function boss() { return !!(S && S.you && (S.you.captain || S.you.admin)); }
+  function coop() { return S.mode === 'coop'; }
+  function teamName(id) { return coop() ? 'the crew' : S.teams[id].name; }
+  function other(id) { return id === 0 ? 1 : 0; }
+
+  /* ------------------------------------------------------------ screens */
+
+  function draw() {
+    var html, key;
+    if (!S || !seat) { key = waiting ? 'wait' : 'join'; html = waiting ? waitView() : joinView(); }
+    else {
+      key = S.phase + '|' + (S.game ? S.game.n : '') + '|' + (S.round ? S.round.psychic : '');
+      html = top() + (S.phase === 'lobby' ? lobbyView(S.you) : scorebar() + (S.phase === 'over' ? overView(S.you) : roundView(S.you)));
+    }
+    if (html !== lastHtml) {
+      // Keep what is being typed when the screen redraws under someone's fingers.
+      var active = document.activeElement, keep = active && active.id && app.contains(active) ? { id: active.id, v: active.value } : null;
+      var typed = {}; app.querySelectorAll('input[id]').forEach(function (i) { typed[i.id] = i.value; });
+      app.innerHTML = html; lastHtml = html;
+      app.querySelectorAll('input[id]').forEach(function (i) { if (typed[i.id] != null && key === lastKey) i.value = typed[i.id]; });
+      if (keep && key === lastKey) { var el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.v.length, keep.v.length); } catch (e) { /* not a text field */ } } }
+      var d = $('.dial.drag', app);
+      dialCtl = d ? G.bindDial(d, turned) : null;
+      if (S && S.round && S.phase === 'guess') { var n = $('.dial .needle', app); if (n) { n.style.transition = 'none'; G.setNeedle(app, S.round.dial); void n.getBoundingClientRect(); n.style.transition = ''; } }
+    }
+    if (key !== lastKey) { window.scrollTo(0, 0); lastCount = -1; }
+    lastKey = key;
+    tick();
+  }
+  // This phone turned the dial: tell the room, a few times a second.
+  function turned(v, done) {
+    if (!S || !S.round) return;
+    S.round.dial = v;
+    var step = Math.round(v / 6);
+    if (step !== lastStep) { lastStep = step; G.sound.tick(); }
+    var now = Date.now();
+    if (done || now - sentAt > 55) { sentAt = now; conn.send({ t: 'dial', v: v, end: !!done }); }
+  }
+
+  function top() {
+    return '<div class="bar">' + G.logo() + '<div class="bar-right"><span class="code-tag">' + esc(S.code) + '</span>' +
+      '<button class="icon-btn" data-act="help" aria-label="How to play">?</button>' +
+      '<button class="icon-btn" data-act="menu" aria-label="Menu">≡</button></div></div>';
+  }
+  function waitView() {
+    return '<div class="grow center">' + G.logo('big') + '<p><b>Getting your seat back…</b></p>' +
+      '<button class="btn small dark" data-act="forget">Join a different game</button></div>';
+  }
+  function joinView() {
+    return '<div class="join-hero">' + G.logo('big') + '<p>One clue. One dial. Find out how well your friends can read your mind.</p></div>' +
+      '<form class="panel stack" id="joinForm" autocomplete="off">' +
+      '<label class="field">Game code<input class="code" id="code" inputmode="text" maxlength="4" autocapitalize="characters" placeholder="ABCD" value="' + esc(urlCode) + '"></label>' +
+      '<label class="field">Your name<input id="name" maxlength="14" autocapitalize="words" placeholder="Name" value="' + esc(G.store.get('ff.name', '')) + '"></label>' +
+      '<div class="err">' + esc(joinErr) + '</div>' +
+      '<button class="btn primary wide" type="submit">Join the game</button></form>' +
+      '<div class="or">or</div>' +
+      '<button class="btn dark wide" data-act="startNew">Start a new game</button>' +
+      '<p class="version">Version ' + G.VERSION + '</p>';
+  }
+
+  /* ---- lobby ---- */
+  function nameTag(p, me) {
+    return '<span class="name' + (p.id === me.id ? ' me' : '') + (p.on ? '' : ' off') + (p.id === S.captainId ? ' cap' : '') + '">' + esc(p.name) + '</span>';
+  }
+  function teamBlock(t, me) {
+    var mine = t.id === me.team;
+    return '<button class="team-pick' + (mine ? ' mine' : '') + '" style="' + G.teamStyle(t.id) + '" data-act="team" data-team="' + t.id + '">' +
+      '<div class="team-head"><span class="team-name">' + esc(t.name) + '</span><span class="team-you">' + (mine ? 'Your team' : 'Tap to switch') + '</span></div>' +
+      '<div class="names">' + (t.players.map(function (p) { return nameTag(p, me); }).join('') || '<span class="empty">Nobody yet</span>') + '</div></button>';
+  }
+  function settingBtn(key, full) {
+    var v = S.settings[key];
+    return '<button class="setting' + (full ? ' full' : '') + (key === 'rating' && v === 'dark' ? ' dark' : '') + '" data-act="set" data-key="' + key + '"><b>' + R.TITLES[key] + '</b><span>' + esc(R.label(key, v)) + '</span></button>';
+  }
+  function invite() {
+    var url = location.origin + '/?code=' + S.code;
+    return '<div class="panel invite"><img alt="QR code to join" src="/qr.svg?u=' + encodeURIComponent(url) + '">' +
+      '<div class="stack"><div><div class="label">Friends join with this code</div><div class="invite-code">' + esc(S.code) + '</div></div>' +
+      '<button class="btn small" data-act="share">Send the link</button></div></div>';
+  }
+  function lobbyView(me) {
+    var h = S.tvOn ? '' : invite();
+    if (coop()) {
+      h += '<div class="team-pick" style="' + G.teamStyle('crew') + '"><div class="team-head"><span class="team-name">Everyone plays together</span></div>' +
+        '<div class="names">' + S.everyone.map(function (p) { return nameTag(p, me); }).join('') + '</div></div>';
+    } else {
+      h += '<div class="stack">' + S.teams.map(function (t) { return teamBlock(t, me); }).join('') + '</div>' +
+        '<div class="host-row"><button class="btn small dark" data-act="rename">Rename my team</button></div>';
+    }
+    if (me.captain || me.admin) {
+      h += '<div class="panel stack"><div class="label">' + (me.captain ? 'You are the host' : 'Admin') + '</div><div class="settings">' +
+        settingBtn('mode', true) + settingBtn('rating') + settingBtn(coop() ? 'cards' : 'target') + '</div>' +
+        (coop() ? '' : '<button class="btn small ghost" data-act="shuffle">Shuffle the teams</button>') +
+        '<div class="err">' + esc(S.startError) + '</div>' +
+        '<button class="btn primary wide" data-act="start"' + (S.startError ? ' disabled' : '') + '>Start the game</button></div>';
+    } else {
+      h += '<div class="panel stack center"><div><b>' + esc(R.label('mode', S.settings.mode)) + '</b>, ' + esc(R.label('rating', S.settings.rating)).toLowerCase() + ' cards, ' +
+        esc(R.label(coop() ? 'cards' : 'target', S.settings[coop() ? 'cards' : 'target'])).toLowerCase() + '</div>' +
+        '<p class="sub">' + (coop() ? '' : 'Pick a team. ') + 'The host starts the game when everyone is in.</p></div>';
+    }
+    return h;
+  }
+
+  /* ---- a round ---- */
+  function scorebar() {
+    var g = S.game, r = S.round;
+    if (coop()) {
+      return '<div class="scorebar"><div class="sb-team" style="' + G.teamStyle('crew') + '"><span>Score</span><b>' + g.coop.score + '</b></div>' +
+        '<div class="sb-team" style="' + G.teamStyle('crew') + '"><span>Card</span><b>' + Math.min(g.coop.played + (S.phase === 'reveal' || S.phase === 'over' ? 0 : 1), g.coop.cards) + ' of ' + g.coop.cards + '</b></div></div>';
+    }
+    function t(id) { var x = S.teams[id]; return '<div class="sb-team' + (r && r.team === id && S.phase !== 'over' ? ' up' : '') + '" style="' + G.teamStyle(id) + '"><span>' + esc(x.name) + '</span><b>' + x.score + '</b></div>'; }
+    return '<div class="scorebar">' + t(0) + '<div class="sb-mid">' + (g.sudden ? 'Sudden<br>death' : 'First<br>to ' + g.target) + '</div>' + t(1) + '</div>';
+  }
+  function role(title, text) { return '<div class="role"><b>' + title + '</b>' + (text || '') + '</div>'; }
+  function hostRow(btns) { return boss() ? '<div class="host-row">' + btns + '</div>' : ''; }
+  function consoleBox(o) {
+    var r = S.round;
+    return '<div class="console"' + (o.el != null ? ' style="--el:' + o.el.toFixed(2) + 's"' : '') + '><div class="clue ' + (o.clueCls || '') + '">' + o.clue + '</div>' +
+      '<div class="dial-wrap">' + G.dial(o.dial) + (o.over || '') + '</div>' + (r.card ? G.ends(r.card) : '') + '</div>';
+  }
+  function clueLine(r) { return { clue: G.clueText(r), clueCls: r.clue ? '' : 'spoken' }; }
+  function roundView(me) {
+    var r = S.round, ph = S.phase, my = me.role, who = esc(r.psychicName), h = '', c;
+    if (ph === 'pick') {
+      if (my === 'psychic') {
+        return role('You are the Psychic', 'Pick the card you want to give a clue for.') + '<div class="opts">' + (S.options || []).map(function (card, i) {
+          return '<button class="opt" data-act="pick" data-i="' + i + '"><span>' + esc(card.left) + '</span><i>◀▶</i><span>' + esc(card.right) + '</span></button>';
+        }).join('') + '</div>';
+      }
+      return '<div class="grow center"><div class="big">' + who + ' is the Psychic</div><p><b>They are picking a card.</b></p>' +
+        role(my === 'guesser' ? 'You will turn the dial' : 'You will call left or right', my === 'guesser' ? 'Get ready to read ' + who + '’s mind.' : esc(teamName(r.team)) + ' guesses first.') + '</div>' +
+        hostRow('<button class="btn small dark" data-act="pass">' + who + ' stepped away: pass it on</button>');
+    }
+    if (ph === 'clue') {
+      if (my === 'psychic') {
+        return consoleBox({ clue: 'Only you can see the target', clueCls: 'quiet', dial: { target: S.secret, cover: 'none', needle: false } }) +
+          '<form class="clue-form" id="clueForm" autocomplete="off"><input id="clueIn" maxlength="' + R.CLUE_MAX + '" placeholder="One clue that sits right there" enterkeyhint="send">' +
+          '<button class="btn primary wide" type="submit">Send the clue</button>' +
+          '<button class="btn ghost small" type="button" data-act="spoken">I said it out loud</button></form>';
+      }
+      return consoleBox({ clue: who + ' is thinking of a clue…', clueCls: 'quiet', dial: { cover: 'closed', needle: false } }) +
+        role(my === 'guesser' ? 'You will turn the dial' : 'You will call left or right', 'Somewhere between those two ends, a target is hidden.') +
+        hostRow('<button class="btn small dark" data-act="pass">' + who + ' stepped away: pass it on</button>');
+    }
+    c = clueLine(r);
+    var counting = (ph === 'guess' && r.lockAt) || (ph === 'lr' && r.lrLockAt) ? '<div class="count" id="count"></div>' : '';
+    if (ph === 'guess') {
+      if (my === 'guesser') {
+        h = consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { cover: 'closed', drag: true }, over: counting });
+        return h + (r.lockAt ? role(esc(r.lockBy) + ' is locking it in', 'Not sure? Stop the countdown.') + '<button class="btn wide tall" data-act="unlock">Wait, not yet</button>'
+          : role('Where does ' + who + '’s clue sit?', 'Drag the needle. Talk it over, then lock it in.') + '<button class="btn primary wide tall" data-act="lock">Lock it in</button>');
+      }
+      if (my === 'psychic') return consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { target: S.secret, cover: 'none' }, over: counting }) + role('Poker face', 'No hints while they turn the dial.');
+      return consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { cover: 'closed' }, over: counting }) + role('Your call is next', 'Watch where they stop. Is the target left or right of the needle?');
+    }
+    if (ph === 'lr') {
+      if (my === 'caller') {
+        h = consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { cover: 'closed', value: r.dial }, over: counting }) +
+          '<div class="sides"><button class="side' + (r.lr === 'L' ? ' on' : '') + '" data-act="side" data-v="L">◀ Left</button><button class="side' + (r.lr === 'R' ? ' on' : '') + '" data-act="side" data-v="R">Right ▶</button></div>';
+        return h + (r.lrLockAt ? '<button class="btn wide tall" data-act="unlock">Wait, not yet</button>'
+          : '<button class="btn primary wide tall" data-act="lock"' + (r.lr ? '' : ' disabled') + '>' + (r.lr ? 'Lock in ' + (r.lr === 'L' ? 'left' : 'right') : 'Is the target left or right of the needle?') + '</button>');
+      }
+      return consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { target: my === 'psychic' ? S.secret : null, cover: my === 'psychic' ? 'none' : 'closed', value: r.dial }, over: counting }) +
+        role(esc(teamName(other(r.team))) + ' is calling it', r.lr ? 'They say the target is to the <b style="display:inline;font-size:1em">' + (r.lr === 'L' ? 'left' : 'right') + '</b>.' : 'Left or right of the needle?') +
+        hostRow('<button class="btn small dark" data-act="nocall">Nobody to call it: open the cover</button>');
+    }
+    // the reveal
+    var res = r.result, key = S.code + S.game.n;
+    if (!revealAt[key]) revealAt[key] = Date.now();
+    var el = (Date.now() - revealAt[key]) / 1000;
+    var burst = res.pts ? '<div class="burst pop' + (res.bull ? ' bull' : '') + '">+' + res.pts + '</div>' : '<div class="burst pop miss">Missed</div>';
+    h = consoleBox({ clue: c.clue, clueCls: c.clueCls, el: el, dial: { target: res.target, cover: 'opening', value: res.dial }, over: burst });
+    var lines = '<div class="big">' + (res.bull ? 'Dead on!' : res.pts ? res.off + '° away' : 'Off by ' + res.off + '°') + '</div>';
+    if (coop()) lines += '<span class="pill good" style="' + G.teamStyle('crew') + '">' + (res.pts ? '+' + res.pts : 'No points') + (res.bonus ? ' and a bonus card' : '') + '</span>';
+    else {
+      lines += '<span class="pill good" style="' + G.teamStyle(r.team) + '">' + esc(S.teams[r.team].name) + ' ' + (res.pts ? '+' + res.pts : 'scores nothing') + '</span>';
+      if (res.lr) lines += '<span class="pill' + (res.lrOk ? ' good' : '') + '" style="' + G.teamStyle(other(r.team)) + '">' + esc(S.teams[other(r.team)].name) + ' said ' + (res.lr === 'L' ? 'left' : 'right') + (res.lrOk ? ': +1' : res.bull ? ': shut out' : ': no point') + '</span>';
+    }
+    return h + '<div class="result after" style="--el:' + el.toFixed(2) + 's">' + lines + '</div>' +
+      '<button class="btn primary wide tall after" style="--el:' + el.toFixed(2) + 's" id="nextBtn" data-act="next">' + G.nextLabel(res, coop()) + '</button>';
+  }
+
+  /* ---- the end ---- */
+  function histRows(max) {
+    var H = S.history || [];
+    return '<div class="hist">' + H.slice(-max).map(function (x, i) {
+      return '<div class="hist-row" style="' + G.teamStyle(coop() ? 'crew' : x.team) + '">' + G.mini(x.target, x.dial, i) +
+        '<div><b>' + (x.clue ? esc(x.clue) : 'Said out loud') + '</b><small>' + esc(x.left) + ' ◀▶ ' + esc(x.right) + '</small><small>' + esc(x.who) + '</small></div>' +
+        '<span class="p t0">' + (x.pts ? '+' + x.pts : '0') + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function overView(me) {
+    var h = '<div class="stack center" style="padding-top:.4em">';
+    if (coop()) {
+      var v = S.verdict;
+      h += '<p><b>' + (v.won ? 'You are in tune' : 'Not quite in tune') + '</b></p><div class="big">' + esc(v.title) + '</div><span class="pill">' + G.plural(v.score, 'point') + ' from ' + G.plural(v.cards, 'card') + '</span>';
+    } else {
+      var w = S.teams[S.winners[0]], won = S.winners.indexOf(me.team) >= 0;
+      h += '<p><b>' + (won ? 'You win' : 'Winner') + '</b></p><div class="big">' + esc(w.name) + '</div><p><b>' + (won ? 'Same frequency. Take a bow.' : 'So close. Demand a rematch.') + '</b></p>' +
+        '<div class="scores">' + S.teams.slice().sort(function (a, b) { return b.score - a.score; }).map(function (t) {
+          return '<div class="score-row' + (S.winners.indexOf(t.id) >= 0 ? ' win' : '') + '" style="' + G.teamStyle(t.id) + '"><span>' + esc(t.name) + '</span><span class="n">' + t.score + '</span></div>';
+        }).join('') + '</div>';
+    }
+    h += (S.awards || []).map(function (a) { return '<div class="award"><b>' + esc(a.title) + '</b><span>' + esc(a.who) + '</span><small>' + esc(a.detail) + '</small></div>'; }).join('');
+    h += '</div>' + (boss() ? '<button class="btn primary wide" data-act="again">Play again</button>' : '<p class="center"><b>The host can start another game.</b></p>');
+    return h + '<div class="label onshell" style="margin-top:.4em">Every round</div>' + histRows(40);
+  }
+
+  /* -------------------------------------------------- things that tick */
+  function tick() {
+    if (!S || !S.round) return;
+    var r = S.round, c = document.getElementById('count');
+    if (c) {
+      var left = G.msUntil(S.phase === 'lr' ? r.lrLockAt : r.lockAt), n = Math.max(1, Math.ceil(left / 1000));
+      c.textContent = n;
+      if (n !== lastCount) { lastCount = n; if (!S.tvOn) G.sound.beep(false); }
+    }
+    var nb = document.getElementById('nextBtn');
+    if (nb) nb.disabled = G.msUntil(r.canNextAt) > 0;
+  }
+  setInterval(tick, 100);
+
+  /* ------------------------------------------------------------- sheets */
+  function helpSheet() {
+    G.sheet(G.HOW(S && coop()) + '<div class="sheet-btns"><button class="btn primary" data-x="close">Got it</button></div>', 'How to play');
+  }
+  function startSheet() {
+    var tvUrl = location.host + '/tv';
+    var w = G.sheet('<label class="field">Your name<input id="hostName" maxlength="14" autocapitalize="words" placeholder="Name" value="' + esc(G.store.get('ff.name', '')) + '"></label>' +
+      '<div class="err" id="hostErr"></div><div class="label" style="margin:.2em 0 .5em">How are you playing?</div><div class="stack">' +
+      '<button class="way" data-w="phones"><b>Phones only</b><span>No TV needed. Everyone gets the dial on their own phone.</span></button>' +
+      '<button class="way" data-w="tv"><b>On a TV, with phones</b><span>The dial goes on the big screen for the whole room.</span></button></div>', 'Start a new game');
+    w.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-w]'); if (!b) return;
+      if (b.getAttribute('data-w') === 'tv') {
+        G.closeSheet(w);
+        return G.sheet('<div class="help"><ol><li>On the TV, or a laptop plugged into it, open <b>' + esc(tvUrl) + '</b></li><li>It shows a four-letter code and a QR code.</li><li>Everyone joins here with that code.</li></ol></div>' +
+          '<div class="sheet-btns"><button class="btn primary" data-x="close">OK</button></div>', 'Put it on the TV');
+      }
+      var name = $('#hostName', w).value.trim();
+      if (!name) { $('#hostErr', w).textContent = 'Type a name first.'; return $('#hostName', w).focus(); }
+      G.store.set('ff.name', name);
+      act({ t: 'host', name: name });
+    });
+  }
+  function menuSheet() {
+    var me = S.you, inGame = S.phase !== 'lobby', mid = inGame && S.phase !== 'over' && S.phase !== 'reveal';
+    var h = '<p>Game ' + esc(S.code) + ', version ' + G.VERSION + '</p><div class="stack" style="margin-top:1em">';
+    if (boss() && mid) h += '<button class="btn" data-m="skip">Skip this round</button>';
+    if (boss() && inGame) h += '<button class="btn" data-m="end">End this game for everyone</button>';
+    h += '<button class="btn" data-m="sound">' + (G.sound.muted() ? 'Turn sound on' : 'Turn sound off') + '</button>';
+    h += '<button class="btn" data-m="leave">Leave the game</button>';
+    h += '<button class="btn" data-m="admin">' + (me.admin ? 'Admin controls' : '🔒 Admin controls') + '</button>';
+    h += '<button class="btn ghost" data-x="close">Close</button></div>';
+    var w = G.sheet(h, me.name);
+    w.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b) return;
+      var m = b.getAttribute('data-m');
+      G.closeSheet(w);
+      if (m === 'sound') G.toast(G.sound.toggle() ? 'Sound is off' : 'Sound is on');
+      if (m === 'leave') { if (inGame) G.ask('Leave the game?', 'You can come back with the same name and code.', 'Leave', function () { act({ t: 'leave' }); }); else act({ t: 'leave' }); }
+      if (m === 'skip') G.ask('Skip this round?', 'Nobody scores and the next round starts.', 'Skip it', function () { act({ t: 'skip' }); });
+      if (m === 'end') G.ask('End this game?', 'Everyone goes back to the lobby and the scores are cleared.', 'End the game', function () { act({ t: 'end' }); });
+      if (m === 'admin') { if (S.you.admin) adminPanel(); else pinSheet(); }
+    });
+  }
+
+  /* --------------------------------------------------- admin controls */
+  function pinSheet() {
+    var w = G.sheet('<p>Enter the admin PIN.</p><form id="pinForm" autocomplete="off">' +
+      '<input id="pinIn" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="Admin PIN">' +
+      '<div class="err" id="pinErr"></div>' +
+      '<div class="sheet-btns"><button class="btn ghost" type="button" data-x="close">Cancel</button><button class="btn primary" type="submit">Unlock</button></div></form>', 'Admin controls');
+    var input = $('#pinIn', w); setTimeout(function () { input.focus(); }, 50);
+    $('#pinForm', w).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pin = input.value.replace(/\D/g, '');
+      if (!pin) return;
+      $('#pinErr', w).textContent = '';
+      act({ t: 'adminPin', pin: pin });
+    });
+  }
+  var adminWrap = null;
+  function adminPanel() {
+    if (adminWrap) G.closeSheet(adminWrap);
+    adminWrap = G.sheet('', 'Admin controls', 'admin');
+    adminWrap.addEventListener('click', adminClick);
+    refreshAdmin();
+  }
+  function refreshAdmin() {
+    if (!adminWrap) return;
+    if (!S || !S.you || !S.you.admin) { G.closeSheet(adminWrap); return; }
+    var body = $('.sheet-body', adminWrap), y = body.scrollTop;
+    body.innerHTML = adminHtml();
+    body.scrollTop = y;
+  }
+  function shortTeam(n) { n = String(n).replace(/^team\s+/i, ''); return n.length > 9 ? n.slice(0, 8) + '…' : n; }
+  function aBtn(label, cmd, extra, cls) { return '<button class="btn small ' + (cls || '') + '" data-a="' + cmd + '"' + (extra || '') + '>' + label + '</button>'; }
+  function adminPlayer(p, moves) {
+    var ph = S.phase, tags = (p.id === S.captainId ? ' ★ host' : '') + (p.id === S.you.id ? ' (you)' : '') + (p.on ? '' : ', away') + (S.round && S.round.psychic === p.id && ph !== 'lobby' && ph !== 'over' ? ', Psychic' : '');
+    return '<div class="a-player"><div class="a-pname' + (p.on ? '' : ' off') + '">' + esc(p.name) + '<small>' + esc(tags) + '</small></div><div class="a-acts">' + (moves || '') +
+      (p.id === S.captainId ? '' : aBtn('Make host', 'a_host', ' data-id="' + p.id + '"')) +
+      aBtn('Rename', 'a_rename', ' data-id="' + p.id + '" data-name="' + esc(p.name) + '"') +
+      (p.id === S.you.id ? '' : aBtn('Kick', 'a_kick', ' data-id="' + p.id + '" data-name="' + esc(p.name) + '"', 'danger')) + '</div></div>';
+  }
+  function adminHtml() {
+    var h = '', ph = S.phase, mid = ph !== 'lobby' && ph !== 'over' && ph !== 'reveal';
+    if (ph !== 'lobby') {
+      h += '<div class="a-sec"><div class="label">The game</div><div class="a-grid">';
+      if (mid) { h += aBtn('New Psychic, new cards', 'a_pass'); h += aBtn('Skip this round', 'a_skip', ' data-confirm="skip"'); }
+      if (ph === 'guess' || ph === 'lr') h += aBtn('Open the cover now', 'a_reveal');
+      if (ph === 'reveal') h += aBtn('Move on', 'next');
+      if (ph === 'over') h += aBtn('Back to the lobby', 'again');
+      h += aBtn('End the game for everyone', 'end', ' data-confirm="end"', 'danger');
+      h += '</div></div><div class="a-sec"><div class="label">Scores</div>';
+      if (coop()) h += '<div class="a-score" style="' + G.teamStyle('crew') + '"><span class="a-tname">The crew</span>' + aBtn('−1', 'a_score', ' data-delta="-1"') + '<b>' + S.game.coop.score + '</b>' + aBtn('+1', 'a_score', ' data-delta="1"') + '</div>';
+      else h += S.teams.map(function (t) {
+        return '<div class="a-score" style="' + G.teamStyle(t.id) + '"><span class="a-tname">' + esc(t.name) + '</span>' +
+          aBtn('−1', 'a_score', ' data-team="' + t.id + '" data-delta="-1"') + '<b>' + t.score + '</b>' + aBtn('+1', 'a_score', ' data-team="' + t.id + '" data-delta="1"') + '</div>';
+      }).join('');
+      h += '</div>';
+    }
+    h += '<div class="a-sec"><div class="label">Players (' + S.count + ')</div>';
+    if (coop()) h += S.everyone.map(function (p) { return adminPlayer(p); }).join('');
+    else h += S.teams.map(function (t) {
+      var o = S.teams[other(t.id)];
+      return '<div class="a-team" style="' + G.teamStyle(t.id) + '"><div class="a-tname">' + esc(t.name) + '</div>' + (t.players.map(function (p) {
+        return adminPlayer(p, '<button class="a-dot" style="' + G.teamStyle(o.id) + '" data-a="a_move" data-id="' + p.id + '" data-team="' + o.id + '" aria-label="Move to ' + esc(o.name) + '">To ' + esc(shortTeam(o.name)) + '</button>');
+      }).join('') || '<div class="empty">Nobody</div>') + '</div>';
+    }).join('');
+    h += '</div>';
+    if (S.blocked && S.blocked.length) {
+      h += '<div class="a-sec"><div class="label">Blocked from this game</div>' + S.blocked.map(function (n) {
+        return '<div class="a-player"><div class="a-pname">' + esc(n) + '</div><div class="a-acts">' + aBtn('Unblock', 'a_unblock', ' data-name="' + esc(n) + '"') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    return h + '<div class="a-sec"><button class="btn ghost wide" data-a="lock">Lock admin controls</button></div>';
+  }
+  function adminClick(e) {
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), name = b.getAttribute('data-name'), conf = b.getAttribute('data-confirm');
+    if (a === 'lock') { act({ t: 'adminOff' }); return G.closeSheet(adminWrap); }
+    if (a === 'a_kick') return kickSheet(id, name);
+    if (a === 'a_rename') return G.prompt('Rename ' + name, 'Name', name, 14, 'Save', function (v) { act({ t: 'a_rename', id: id, name: v }); });
+    if (a === 'a_move') return act({ t: a, id: id, team: Number(b.getAttribute('data-team')) });
+    if (a === 'a_score') return act({ t: a, team: Number(b.getAttribute('data-team')), delta: Number(b.getAttribute('data-delta')) });
+    if (a === 'a_unblock') return act({ t: a, name: name });
+    if (conf === 'end') return G.ask('End this game?', 'Everyone goes back to the lobby and the scores are cleared.', 'End the game', function () { act({ t: a }); });
+    if (conf === 'skip') return G.ask('Skip this round?', 'Nobody scores and the next round starts.', 'Skip it', function () { act({ t: a }); });
+    act({ t: a, id: id });
+  }
+  function kickSheet(id, name) {
+    var w = G.sheet('<p>Take ' + esc(name) + ' out of this game. If they are the Psychic, the round is dealt again.</p><div class="stack" style="margin-top:1em">' +
+      '<button class="btn danger" data-k="kick">Kick ' + esc(name) + '</button>' +
+      '<button class="btn" data-k="block">Kick and don’t let them back in</button>' +
+      '<button class="btn ghost" data-x="close">Cancel</button></div>', 'Kick ' + name + '?');
+    w.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-k]'); if (!b) return;
+      act({ t: 'a_kick', id: id, block: b.getAttribute('data-k') === 'block' }); G.closeSheet(w);
+    });
+  }
+
+  /* ------------------------------------------------------------- actions */
+  app.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (e.target.id === 'clueForm') {
+      var text = $('#clueIn').value.trim();
+      if (!text) return G.toast('Type your clue, or tap “I said it out loud”.');
+      return act({ t: 'clue', text: text });
+    }
+    var code = $('#code').value.toUpperCase().replace(/[^A-Z]/g, ''), name = $('#name').value.trim();
+    if (code.length !== 4) { joinErr = 'The code is four letters.'; lastHtml = null; return draw(); }
+    if (!name) { joinErr = 'Type a name first.'; lastHtml = null; return draw(); }
+    urlCode = code; G.store.set('ff.name', name); joinErr = '';
+    act({ t: 'join', code: code, name: name });
+  });
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var a = b.getAttribute('data-act');
+    if (a === 'help') return helpSheet();
+    if (a === 'menu') return menuSheet();
+    if (a === 'startNew') return startSheet();
+    if (a === 'forget') { forget(); return draw(); }
+    if (a === 'rename') { var team = S.teams[S.you.team]; return G.prompt('Name your team', 'Team name', team.name, 18, 'Save', function (v) { act({ t: 'rename', team: team.id, name: v }); }); }
+    if (a === 'share') {
+      var url = location.origin + '/?code=' + S.code;
+      if (navigator.share) return navigator.share({ title: G.TITLE, text: 'Join my game of Friend Frequency', url: url }).catch(function () {});
+      if (navigator.clipboard) return navigator.clipboard.writeText(url).then(function () { G.toast('Link copied'); }, function () { G.toast(url); });
+      return G.toast(url);
+    }
+    if (a === 'team') return act({ t: 'team', team: Number(b.getAttribute('data-team')) });
+    if (a === 'set') {
+      var key = b.getAttribute('data-key'), list = R.CHOICES[key];
+      return act({ t: 'set', key: key, value: list[(list.indexOf(S.settings[key]) + 1) % list.length] });
+    }
+    if (a === 'pick') return act({ t: 'pick', i: Number(b.getAttribute('data-i')) });
+    if (a === 'spoken') return G.ask('Said it out loud?', 'The screens will say the clue was spoken, and your friends start turning the dial.', 'Yes, start', function () { act({ t: 'clue', spoken: true }); });
+    if (a === 'side') return act({ t: 'side', v: b.getAttribute('data-v') });
+    if (a === 'lock' && S.phase === 'guess') return act({ t: 'lock', v: S.round.dial });
+    act({ t: a });
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
