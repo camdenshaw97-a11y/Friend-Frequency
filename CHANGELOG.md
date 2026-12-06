@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (December 5, 2026)
+- A team can now be a single player (it needed two before), so two people can play one against one.
+- When a team of one has the Psychic, the other team turns the dial for them, the points still go to the Psychic's team, and nobody calls left or right that round. This is worked out from who is on the team at that moment.
+- The phones and the TV say who is turning the dial for whom, and How to play explains it.
+- `npm test`: 152 checks, including a one-against-one game.
+
 ## 1.0.0 (December 5, 2026)
 First version.
 - Two ways to set up: TV + phones, or phones only (every phone has the full dial). A TV can show a phones-only game by its code.

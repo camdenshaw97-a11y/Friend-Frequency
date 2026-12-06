@@ -215,7 +215,7 @@
         }).join('') + '</div>';
       }
       return '<div class="grow center"><div class="big">' + who + ' is the Psychic</div><p><b>They are picking a card.</b></p>' +
-        role(my === 'guesser' ? 'You will turn the dial' : 'You will call left or right', my === 'guesser' ? 'Get ready to read ' + who + '’s mind.' : esc(teamName(r.team)) + ' guesses first.') + '</div>' +
+        role(my === 'guesser' ? 'You will turn the dial' : my === 'watcher' ? 'Sit tight' : 'You will call left or right', my === 'guesser' ? (r.solo ? who + ' has no teammates, so you turn the dial for ' + esc(teamName(r.team)) + '. Play it straight: the points are theirs.' : 'Get ready to read ' + who + '’s mind.') : my === 'watcher' ? 'The other team turns the dial for ' + who + ' this round.' : esc(teamName(r.team)) + ' guesses first.') + '</div>' +
         hostRow('<button class="btn small dark" data-act="pass">' + who + ' stepped away: pass it on</button>');
     }
     if (ph === 'clue') {
@@ -226,7 +226,7 @@
           '<button class="btn ghost small" type="button" data-act="spoken">I said it out loud</button></form>';
       }
       return consoleBox({ clue: who + ' is thinking of a clue…', clueCls: 'quiet', dial: { cover: 'closed', needle: false } }) +
-        role(my === 'guesser' ? 'You will turn the dial' : 'You will call left or right', 'Somewhere between those two ends, a target is hidden.') +
+        role(my === 'guesser' ? (r.solo ? 'You will turn the dial for ' + esc(teamName(r.team)) : 'You will turn the dial') : my === 'watcher' ? 'Sit tight' : 'You will call left or right', 'Somewhere between those two ends, a target is hidden.') +
         hostRow('<button class="btn small dark" data-act="pass">' + who + ' stepped away: pass it on</button>');
     }
     c = clueLine(r);
@@ -235,10 +235,10 @@
       if (my === 'guesser') {
         h = consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { cover: 'closed', drag: true }, over: counting });
         return h + (r.lockAt ? role(esc(r.lockBy) + ' is locking it in', 'Not sure? Stop the countdown.') + '<button class="btn wide tall" data-act="unlock">Wait, not yet</button>'
-          : role('Where does ' + who + '’s clue sit?', 'Drag the needle. Talk it over, then lock it in.') + '<button class="btn primary wide tall" data-act="lock">Lock it in</button>');
+          : role('Where does ' + who + '’s clue sit?', r.solo ? 'You are turning it for ' + esc(teamName(r.team)) + ', and the points are theirs. Play it straight.' : 'Drag the needle. Talk it over, then lock it in.') + '<button class="btn primary wide tall" data-act="lock">Lock it in</button>');
       }
       if (my === 'psychic') return consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { target: S.secret, cover: 'none' }, over: counting }) + role('Poker face', 'No hints while they turn the dial.');
-      return consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { cover: 'closed' }, over: counting }) + role('Your call is next', 'Watch where they stop. Is the target left or right of the needle?');
+      return consoleBox({ clue: c.clue, clueCls: c.clueCls, dial: { cover: 'closed' }, over: counting }) + (my === 'watcher' ? role('The other team is turning the dial', 'Watch where they stop.') : role('Your call is next', 'Watch where they stop. Is the target left or right of the needle?'));
     }
     if (ph === 'lr') {
       if (my === 'caller') {

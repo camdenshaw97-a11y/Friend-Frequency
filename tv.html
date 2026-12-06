@@ -127,7 +127,7 @@
   function teamPanel(id) {
     var t = S.teams[id], r = S.round, g = S.game, ph = S.phase, up = r.team === id, note = '';
     if (ph === 'pick' || ph === 'clue') note = up ? esc(r.psychicName) + ' is the Psychic' : '';
-    else if (ph === 'guess') note = up ? 'Turning the dial' : 'Left or right is next';
+    else if (ph === 'guess') note = r.solo ? (up ? 'Waiting on the dial' : 'Turning the dial for ' + esc(S.teams[r.team].name)) : up ? 'Turning the dial' : 'Left or right is next';
     else if (ph === 'lr') note = up ? 'Dial locked' : 'Calling left or right';
     return '<div class="tpanel' + (up && ph !== 'reveal' ? ' up' : '') + '" style="' + G.teamStyle(id) + '"><h2>' + esc(t.name) + '</h2><div class="tscore">' + t.score + '</div>' +
       (g.sudden ? '<div class="tgoal">Sudden death</div>' : pips(t.score, g.target) + '<div class="tgoal">First to ' + g.target + '</div>') +
@@ -159,7 +159,7 @@
       if (ph === 'guess') {
         o.dial = { cover: 'closed' };
         if (r.lockAt) over = '<div class="count" id="count"></div>';
-        status = '<div class="status-line">' + (r.lockAt ? esc(r.lockBy) + ' is locking it in…' : tm + ': turn the dial on your phones') + '</div>';
+        status = '<div class="status-line">' + (r.lockAt ? esc(r.lockBy) + ' is locking it in…' : (r.solo ? ot + ': turn the dial for ' + tm : tm + ': turn the dial on your phones')) + '</div>';
       } else if (ph === 'lr') {
         o.dial = { cover: 'closed', value: r.dial };
         if (r.lrLockAt) over = '<div class="count" id="count"></div>';

@@ -171,7 +171,7 @@ const freshStats = () => ({ pts: 0, turns: 0, bulls: 0 });
 
 function canStart(room) {
   if (room.settings.mode === 'coop') return room.players.size < Rules.MIN_COOP ? 'You need at least ' + Rules.MIN_COOP + ' players.' : '';
-  if (room.teams.some(t => teamPlayers(room, t.id).length < Rules.MIN_TEAM)) return 'Each team needs at least ' + Rules.MIN_TEAM + ' players.';
+  if (room.teams.some(t => teamPlayers(room, t.id).length < Rules.MIN_TEAM)) return 'Each team needs at least one player.';
   return '';
 }
 // The pile of cards still to come. A room does not see a card twice until it has been through the whole deck.
@@ -195,12 +195,19 @@ function drawCard(room) {
 function otherTeam(team) { return team === 0 ? 1 : 0; }
 // The players who take turns as Psychic for this turn: one team, or everybody when playing all together.
 function crew(room, g, team) { return g.mode === 'coop' ? everyone(room) : teamPlayers(room, team); }
-function roleOf(g, p) {
+// A team of one has nobody to turn the dial, so the other team turns it for them and nobody calls left or right.
+// Worked out from who is on the team right now, so someone joining or switching teams mid-round counts at once.
+function isSolo(room, g) {
+  const r = g && g.round;
+  return !!(r && g.mode === 'teams' && r.psychic && teamPlayers(room, r.team).every(p => p.id === r.psychic));
+}
+function roleOf(room, g, p) {
   const r = g.round;
   if (!r) return 'watcher';
   if (r.psychic === p.id) return 'psychic';
-  if (g.mode === 'coop' || p.team === r.team) return 'guesser';
-  return 'caller';
+  if (g.mode === 'coop') return 'guesser';
+  if (isSolo(room, g)) return p.team === r.team ? 'watcher' : 'guesser';
+  return p.team === r.team ? 'guesser' : 'caller';
 }
 
 function startGame(room) {
@@ -263,7 +270,7 @@ function giveClue(room, text, spoken) {
 function dialLocked(room) {
   const g = room.game, r = g.round;
   r.lockAt = 0;
-  if (g.mode === 'coop') return reveal(room);
+  if (g.mode === 'coop' || isSolo(room, g)) return reveal(room);
   g.phase = 'lr';
   fx(room, 'locked');
   changed(room);
@@ -374,7 +381,7 @@ function publicState(room) {
     s.history = g.history;
     if (r) {
       s.round = {
-        team: r.team, psychic: r.psychic, psychicName: psychic ? psychic.name : '', psychicOn: !!(psychic && psychic.connected),
+        team: r.team, solo: isSolo(room, g), psychic: r.psychic, psychicName: psychic ? psychic.name : '', psychicOn: !!(psychic && psychic.connected),
         card: r.card != null ? cardOut(r.card) : null, clue: r.clue, spoken: r.spoken, dial: r.dial,
         lockAt: r.lockAt, lockBy: r.lockBy, lr: r.lr, lrBy: r.lrBy, lrLockAt: r.lrLockAt,
         result: g.phase === 'reveal' || g.phase === 'over' ? r.result : null,
@@ -390,7 +397,7 @@ function pushState(room) {
   for (const ws of room.tvs) if (ws.readyState === 1) ws.send(JSON.stringify(Object.assign({}, s, { you: null, tv: true, tvAdmin: !!ws.admin })));
   for (const p of room.players.values()) {
     if (!p.ws || p.ws.readyState !== 1) continue;
-    const mine = Object.assign({}, s, { you: { id: p.id, name: p.name, team: p.team, captain: p.id === room.captainId, admin: !!p.admin, role: g ? roleOf(g, p) : '' } });
+    const mine = Object.assign({}, s, { you: { id: p.id, name: p.name, team: p.team, captain: p.id === room.captainId, admin: !!p.admin, role: g ? roleOf(room, g, p) : '' } });
     if (p.admin) { mine.blocked = room.blocked; mine.adminReady = true; }
     // The secret parts of a round go to the Psychic's phone and nowhere else.
     if (g && g.round && g.round.psychic === p.id) {
@@ -637,7 +644,7 @@ function handle(ws, m) {
   }
 
   /* ---- in a game ---- */
-  const r = g.round, role = me ? roleOf(g, me) : '';
+  const r = g.round, role = me ? roleOf(room, g, me) : '';
   if (m.t === 'pick' && g.phase === 'pick' && role === 'psychic') {
     const i = Number(m.i);
     if (i !== 0 && i !== 1) return;

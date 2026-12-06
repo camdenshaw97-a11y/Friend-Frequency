@@ -65,6 +65,6 @@
     clampDial: clampDial, points: points, side: side,
     TEAMS: TEAMS, CREW: CREW, CHOICES: CHOICES, DEFAULTS: DEFAULTS, TITLES: TITLES, label: label,
     RATINGS: RATINGS, rating: rating,
-    MAX_PLAYERS: 20, MIN_TEAM: 2, MIN_COOP: 2, CLUE_MAX: 60
+    MAX_PLAYERS: 20, MIN_TEAM: 1, MIN_COOP: 2, CLUE_MAX: 60
   };
 });

@@ -103,9 +103,9 @@ const phase = (c, p) => c.state && c.state.phase === p;
   ph[0].send({ t: 'set', key: 'target', value: 10 }); await until(() => room.settings.target === 10, 'host changes a setting');
   ph[2].send({ t: 'rename', team: teamOf(ph[2]), name: 'The Static' }); await until(() => room.teams[teamOf(ph[2])].name === 'The Static', 'a player renames their team');
   ph[3].send({ t: 'team', team: 0 }); await until(() => teamOf(ph[3]) === 0, 'a player switches team');
-  ok(tv.state.startError !== '', 'a team of one cannot start');
-  ph[1].send({ t: 'start' }); tv.send({ t: 'start' }); await sleep(50);
-  ok(!room.game, 'an uneven table does not start');
+  ok(tv.state.startError === '', 'a team of one can start');
+  ph[1].send({ t: 'start' }); await sleep(50);
+  ok(!room.game, 'only the host starts');
   ph[3].send({ t: 'team', team: 1 }); await until(() => teamOf(ph[3]) === 1 && tv.state.startError === '', 'back to two and two');
 
   // a second TV that only shows the game
@@ -368,6 +368,44 @@ const phase = (c, p) => c.state && c.state.phase === p;
     r1 = await round({ target: 90, dial: 99, lr: 'R' });
     ok(r1.next === 'over' && R.game.phase === 'over' && R.game.winners[0] === starter, 'first to the target wins');
     tv3.send({ t: 'end' }); await until(() => !R.game, 'the host ends the game');
+  }
+
+  /* ================================================= one against one */
+  {
+    const h1 = client(port); await h1.open; h1.send({ t: 'host', name: 'Uno' });
+    await until(() => h1.seat && h1.state, 'a one-on-one room');
+    const RS = rooms.get(h1.seat.code);
+    ok(h1.state.startError !== '', 'one player cannot start teams');
+    const h2 = await phone(h1.seat.code, 'Dos');
+    await until(() => h1.state.startError === '' && h1.state.count === 2, 'one per team can start');
+    ok(RS.players.get(h1.seat.id).team !== RS.players.get(h2.seat.id).team, 'one player on each team');
+    h1.send({ t: 'start' }); await until(() => RS.game && RS.game.phase === 'pick', 'one-on-one starts');
+    const pair = [h1, h2], whoS = id => pair.find(c => c.seat.id === id);
+    async function soloRound(dial, target) {
+      const n = RS.game.n, Pc = whoS(RS.game.round.psychic), Oc = pair.find(c => c !== Pc), team = RS.game.round.team;
+      await until(() => phase(Pc, 'pick') && Pc.state.options && phase(Oc, 'pick'), 'solo cards');
+      ok(Pc.state.round.solo && Oc.state.round.solo, 'the screens know the psychic has no teammates');
+      ok(Pc.state.you.role === 'psychic' && Oc.state.you.role === 'guesser', 'the other player turns the dial');
+      Pc.send({ t: 'pick', i: 0 }); await until(() => RS.game.phase === 'clue', 'solo pick');
+      ok(Pc.state.secret != null && Oc.state.secret == null, 'only the psychic sees the target');
+      RS.game.round.target = target;
+      Pc.send({ t: 'clue', text: 'solo clue' }); await until(() => phase(Oc, 'guess'), 'solo clue');
+      Pc.send({ t: 'dial', v: 10 }); await sleep(40); ok(RS.game.round.dial === 90, 'the psychic cannot turn their own dial');
+      Oc.send({ t: 'lock', v: dial });
+      await until(() => phase(Oc, 'reveal') && Oc.state.game.n === n, 'no left or right call: straight to the reveal');
+      const res = Oc.state.round.result;
+      ok(res.lr === '' && !res.lrOk, 'nobody calls left or right');
+      await sleep(140); Oc.send({ t: 'next' }); await until(() => RS.game.n !== n || RS.game.phase === 'over', 'solo next');
+      await sleep(30);
+      return { res, team };
+    }
+    const before = { 0: RS.game.scores[0], 1: RS.game.scores[1] };
+    const s1 = await soloRound(100, 100);
+    ok(s1.res.pts === 4 && RS.game.scores[s1.team] === before[s1.team] + 4, 'the points go to the psychic’s team');
+    ok(RS.game.scores[s1.team === 0 ? 1 : 0] === before[s1.team === 0 ? 1 : 0], 'the team that turned the dial scores nothing');
+    const s2 = await soloRound(30, 90);
+    ok(s2.team !== s1.team && s2.res.pts === 0, 'then the other player is the psychic');
+    h1.send({ t: 'end' }); await until(() => !RS.game, 'end one-on-one');
   }
 
   /* ================================================= phones only, all together */

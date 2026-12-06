@@ -13,7 +13,8 @@ needle, the more points.
   A TV can still show a phones-only game later: open `/tv` and choose **Show a phone's game**.
 
 ## Two ways to play
-- **Two teams** (4 or more players). Teams take turns. The other team calls whether the target is
+- **Two teams** (2 or more players, one or more per team). On a team of one's turn, the other team turns
+  the dial for them and nobody calls left or right. Teams take turns. The other team calls whether the target is
   left or right of the needle for 1 point. The team that goes second starts with 1 point. Hit the
   middle while still behind and your team goes again. First to 10 wins (or 7, or 15); a tie goes to
   sudden death.

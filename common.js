@@ -6,7 +6,7 @@
 
   G.TITLE = 'Friend Frequency';
   // Goes up with every change; CHANGELOG.md says what each one was.
-  G.VERSION = '1.0.0';
+  G.VERSION = '1.0.1';
 
   G.$ = function (sel, root) { return (root || document).querySelector(sel); };
   G.esc = function (s) {
@@ -292,7 +292,7 @@
       (coop ? '' : '<li>The other team calls it: is the target <b>left</b> or <b>right</b> of the needle?</li>') + '<li>The cover opens.</li></ol>' +
       '<h3>Points</h3><ul><li>The middle of the target is worth <b>' + (coop ? '3, plus a bonus card' : '4') + '</b>. The slices beside it are worth <b>3</b>, the outer ones <b>2</b>.</li>' +
       (coop ? '<li>Play every card and see how in tune you are. 16 points in a 7-card game is a win.</li>'
-        : '<li>A right left-or-right call is worth <b>1</b>, unless the needle was dead on.</li><li>The team that goes second starts with 1 point.</li><li>Hit the middle while still behind and your team goes again.</li><li>First team to the finish wins. A tie goes to sudden death.</li>') + '</ul>' +
+        : '<li>A right left-or-right call is worth <b>1</b>, unless the needle was dead on.</li><li>The team that goes second starts with 1 point.</li><li>A team of one? When it’s their turn, the other team turns the dial for them, and nobody calls left or right.</li><li>Hit the middle while still behind and your team goes again.</li><li>First team to the finish wins. A tie goes to sudden death.</li>') + '</ul>' +
       '<h3>A good clue</h3><ul><li>One idea, a few words. No numbers, no “a bit left of middle”.</li><li>Don’t use the words on the card.</li><li>Once the clue is out, the Psychic keeps a straight face.</li></ul></div>';
   };
 })();
