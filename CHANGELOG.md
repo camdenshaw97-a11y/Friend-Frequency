@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (December 11, 2026)
+
+**Join from the Game Night page**
+- Every room code now starts with this game's own letter, **R** (for example RKMT). The other
+  three letters are still random. That first letter is how the Game Night page
+  (friendgamenight.onrender.com) knows which game a code belongs to, so a friend can tap
+  "Join a game" there, type the code, and land in this room without being sent this game's link.
+- New `/rooms` address: lists the rooms open right now (code, how many people are in, and whether
+  the game has started; no names) for that "Join a game" button. Only the Game Night page may read
+  it from another site. Rooms quiet for 45 minutes are left off the list.
+- Nothing else changed: same rules, same screens.
+
 ## 1.1.0 (December 11, 2026)
 - The Psychic now picks from five cards each round instead of two. The cards they pass on go back to the bottom of the pile. On phones the five cards sit in a tighter list so they all fit on screen, even on a small phone.
 - In an After Dark game, three of the five are spicy and two are regular, for as long as the spicy ones last.
