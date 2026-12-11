@@ -244,6 +244,7 @@
     if (a === 'kick') { var id = b.getAttribute('data-id'); return G.ask('Remove ' + b.getAttribute('data-name') + '?', 'They can join again with the code.', 'Remove', function () { act({ t: 'kick', id: id }); }); }
     if (a === 'set') {
       var key = b.getAttribute('data-key'), list = R.CHOICES[key];
+      if (key === 'target') return G.playToSheet(R, S.settings.target, function (v) { act({ t: 'set', key: 'target', value: v }); });
       return act({ t: 'set', key: key, value: list[(list.indexOf(S.settings[key]) + 1) % list.length] });
     }
     act({ t: a });

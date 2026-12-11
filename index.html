@@ -478,6 +478,7 @@
     if (a === 'team') return act({ t: 'team', team: Number(b.getAttribute('data-team')) });
     if (a === 'set') {
       var key = b.getAttribute('data-key'), list = R.CHOICES[key];
+      if (key === 'target') return G.playToSheet(R, S.settings.target, function (v) { act({ t: 'set', key: 'target', value: v }); });
       return act({ t: 'set', key: key, value: list[(list.indexOf(S.settings[key]) + 1) % list.length] });
     }
     if (a === 'pick') return act({ t: 'pick', i: Number(b.getAttribute('data-i')) });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 (December 11, 2026)
+- "Play to" can now be any number of points from 2 to 99, not just 7, 10 or 15. Tapping it (on the host's phone or the TV) opens a small panel with the three quick choices and a box to type your own number.
+- `npm test`: 155 checks, including made-up numbers being refused and a custom target reaching every screen.
+
 ## 1.2.0 (December 11, 2026)
 
 **Join from the Game Night page**

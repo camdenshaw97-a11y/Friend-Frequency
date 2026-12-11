@@ -6,7 +6,7 @@
 
   G.TITLE = 'Friend Frequency';
   // Goes up with every change; CHANGELOG.md says what each one was.
-  G.VERSION = '1.2.0';
+  G.VERSION = '1.3.0';
 
   G.$ = function (sel, root) { return (root || document).querySelector(sel); };
   G.esc = function (s) {
@@ -262,6 +262,22 @@
     wrap.addEventListener('touchmove', function (e) { if (!e.target.closest('.sheet-body')) e.preventDefault(); }, { passive: false });
     document.body.appendChild(wrap); document.documentElement.classList.add('locked');
     return wrap;
+  };
+  // The host picks how many points win: a quick choice, or any number they type.
+  G.playToSheet = function (R, cur, done) {
+    var w = G.sheet('<div class="playto">' + R.CHOICES.target.map(function (v) {
+      return '<button class="btn ' + (v === cur ? 'primary' : 'dark') + '" data-v="' + v + '">' + v + '</button>';
+    }).join('') + '</div>' +
+      '<form class="stack" id="ptForm" autocomplete="off" novalidate><label class="field">Or type any number from ' + R.PLAY_TO_MIN + ' to ' + R.PLAY_TO_MAX +
+      '<input id="ptIn" class="pt-in" type="number" inputmode="numeric" pattern="[0-9]*" min="' + R.PLAY_TO_MIN + '" max="' + R.PLAY_TO_MAX + '" value="' + cur + '"></label>' +
+      '<div class="err" id="ptErr"></div><div class="sheet-btns"><button class="btn primary" type="submit">Play to this</button></div></form>', 'First to how many points?');
+    function go(v) {
+      if (!R.okSetting('target', v)) { w.querySelector('#ptErr').textContent = 'Pick a whole number from ' + R.PLAY_TO_MIN + ' to ' + R.PLAY_TO_MAX + '.'; return; }
+      G.closeSheet(w); done(v);
+    }
+    w.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) go(Number(b.getAttribute('data-v'))); });
+    w.querySelector('#ptForm').addEventListener('submit', function (e) { e.preventDefault(); go(Number(w.querySelector('#ptIn').value)); });
+    return w;
   };
   G.onSheetClose = null;
   G.closeSheet = function (w) {

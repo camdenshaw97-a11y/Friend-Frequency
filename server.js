@@ -652,8 +652,8 @@ function handle(ws, m) {
     }
     if (!boss) return;
     if (m.t === 'set') {
-      const key = String(m.key), list = Rules.CHOICES[key];
-      if (!list || !list.includes(m.value)) return;
+      const key = String(m.key);
+      if (!Rules.okSetting(key, m.value)) return;   // "Play to" takes any whole number in range; the rest are fixed choices
       room.settings[key] = m.value;
       return changed(room);
     }

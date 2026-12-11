@@ -16,7 +16,7 @@ needle, the more points.
 - **Two teams** (2 or more players, one or more per team). On a team of one's turn, the other team turns
   the dial for them and nobody calls left or right. Teams take turns. The other team calls whether the target is
   left or right of the needle for 1 point. The team that goes second starts with 1 point. Hit the
-  middle while still behind and your team goes again. First to 10 wins (or 7, or 15); a tie goes to
+  middle while still behind and your team goes again. First to 10 wins (or 7, 15, or any number from 2 to 99); a tie goes to
   sudden death.
 - **All together** (2 or more players). Everyone is one team and plays 7 cards (or 5, or 10). The
   middle of the target is worth 3 and adds a bonus card. A rating at the end says how in tune you are.

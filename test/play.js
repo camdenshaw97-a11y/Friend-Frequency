@@ -97,8 +97,12 @@ const phase = (c, p) => c.state && c.state.phase === p;
   // settings
   ph[1].send({ t: 'set', key: 'target', value: 7 }); await sleep(40);
   ok(room.settings.target === 10, 'only the host changes settings');
-  ph[0].send({ t: 'set', key: 'target', value: 99 }); await sleep(40);
-  ok(room.settings.target === 10, 'a made-up setting is refused');
+  for (const bad of [1, 100, 12.5, '20', -3]) ph[0].send({ t: 'set', key: 'target', value: bad });
+  ph[0].send({ t: 'set', key: 'cards', value: 8 }); ph[0].send({ t: 'set', key: 'toString', value: 1 }); await sleep(40);
+  ok(room.settings.target === 10 && room.settings.cards === 7, 'a made-up setting is refused');
+  ph[0].send({ t: 'set', key: 'target', value: 42 }); await until(() => room.settings.target === 42, 'the host can play to any number');
+  ok(ph[0].state.settings.target === 42 && Rules.label('target', 42) === 'First to 42', 'a custom target reaches every screen');
+  ph[0].send({ t: 'set', key: 'target', value: 99 }); await until(() => room.settings.target === 99, 'play to 99 is allowed');
   tv.send({ t: 'set', key: 'target', value: 7 }); await until(() => room.settings.target === 7, 'tv changes a setting');
   ph[0].send({ t: 'set', key: 'target', value: 10 }); await until(() => room.settings.target === 10, 'host changes a setting');
   ph[2].send({ t: 'rename', team: teamOf(ph[2]), name: 'The Static' }); await until(() => room.teams[teamOf(ph[2])].name === 'The Static', 'a player renames their team');

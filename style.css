@@ -200,6 +200,9 @@ body.tv .sheet-wrap { align-items: center; font-size: 1.25em; }
 .sheet-x { width: 2.3em; height: 2.3em; border-radius: 50%; background: var(--ink-3); color: var(--white); font-weight: 800; flex: none; }
 .sheet-body { padding: .2em 1.1em 1.1em; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .sheet-body p { color: var(--mist); }
+.playto { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6em; margin-bottom: 1em; }
+.playto .btn { font-family: var(--display); font-size: 1.5em; }
+.pt-in { font-family: var(--display); font-size: 1.4em; text-align: center; }
 .sheet-btns { display: flex; gap: .6em; justify-content: flex-end; margin-top: 1.1em; flex-wrap: wrap; }
 .sheet form { display: flex; flex-direction: column; gap: .8em; }
 .help h3 { font-family: var(--display); font-weight: 400; color: var(--sun); margin: 1em 0 .3em; font-size: 1.15em; }

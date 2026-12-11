@@ -45,6 +45,13 @@
   };
   var TITLES = { mode: 'Game', rating: 'Cards', target: 'Play to', cards: 'Length' };
   var DEFAULTS = { mode: 'teams', rating: 'family', target: 10, cards: 7 };
+  // "Play to" can also be any whole number in this range, typed in by the host.
+  var PLAY_TO_MIN = 2, PLAY_TO_MAX = 99;
+  function okSetting(key, v) {
+    if (!Object.prototype.hasOwnProperty.call(CHOICES, key)) return false;
+    if (key === 'target') return typeof v === 'number' && v % 1 === 0 && v >= PLAY_TO_MIN && v <= PLAY_TO_MAX;
+    return CHOICES[key].indexOf(v) >= 0;
+  }
   function label(key, v) { var l = LABELS[key]; return typeof l === 'function' ? l(v) : (l[v] || String(v)); }
 
   // How an all-together game went. The scale is set for a 7-card game and stretches for 5 or 10.
@@ -63,7 +70,7 @@
   return {
     ZONES: ZONES, DIAL_MIN: DIAL_MIN, DIAL_MAX: DIAL_MAX, DIAL_START: DIAL_START, TARGET_MIN: TARGET_MIN, TARGET_MAX: TARGET_MAX,
     clampDial: clampDial, points: points, side: side,
-    TEAMS: TEAMS, CREW: CREW, CHOICES: CHOICES, DEFAULTS: DEFAULTS, TITLES: TITLES, label: label,
+    TEAMS: TEAMS, CREW: CREW, CHOICES: CHOICES, DEFAULTS: DEFAULTS, PLAY_TO_MIN: PLAY_TO_MIN, PLAY_TO_MAX: PLAY_TO_MAX, okSetting: okSetting, TITLES: TITLES, label: label,
     RATINGS: RATINGS, rating: rating,
     MAX_PLAYERS: 20, MIN_TEAM: 1, MIN_COOP: 2, CLUE_MAX: 60
   };
