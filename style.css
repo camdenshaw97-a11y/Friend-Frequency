@@ -159,6 +159,9 @@ input.pin { text-align: center; letter-spacing: .4em; font-size: 1.5em !importan
 .role { background: var(--white); color: var(--ink); border-radius: 1em; padding: .7em .9em; font-weight: 700; text-align: center; box-shadow: 0 .3em 0 rgba(23, 17, 15, .25); }
 .role b { font-family: var(--display); font-weight: 400; font-size: 1.25em; display: block; line-height: 1.15; }
 .opts { display: flex; flex-direction: column; gap: .7em; }
+/* five cards to choose from: tighter, so all five fit on a small phone without scrolling */
+.opts.many { gap: .5em; }
+.opts.many .opt { font-size: 1em; min-height: 3.3em; padding: .6em .85em; border-radius: 1em; box-shadow: 0 .24em 0 var(--key-edge), 0 .45em .6em rgba(23, 17, 15, .2); }
 .opt { background: var(--white); color: var(--ink); border-radius: 1.2em; padding: 1em 1em; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .6em; font-family: var(--display); font-size: 1.2em; line-height: 1.1; box-shadow: 0 .3em 0 var(--key-edge), 0 .6em .8em rgba(23, 17, 15, .22); min-height: 4.4em; touch-action: manipulation; }
 .opt:active { transform: translateY(.2em); box-shadow: 0 .08em 0 var(--key-edge); }
 .opt span:first-child { text-align: left; } .opt span:last-child { text-align: right; }

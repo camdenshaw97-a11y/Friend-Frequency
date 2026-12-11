@@ -24,7 +24,7 @@ needle, the more points.
 Points: the middle slice of the target is worth 4, the slices beside it 3, the outer ones 2.
 
 ## How a round goes
-1. The Psychic's phone offers two cards. They pick one.
+1. The Psychic's phone offers five cards (in an After Dark game, three spicy and two regular). They pick one.
 2. The Psychic sees the target and types one clue (or taps "I said it out loud").
 3. Their friends drag the needle on their phones. It is one shared dial: everyone sees it move.
    Anyone guessing taps **Lock it in**, which starts a 3-second countdown a teammate can stop.

@@ -2,9 +2,10 @@
 /*
  * Friend Frequency — the deck.
  * Every card here was written for this game. One card per line:  Left end | Right end
- * FAMILY cards are safe for all ages. AFTER_DARK cards are PG-13 and are only dealt when the
+ * FAMILY cards are safe for all ages. AFTER_DARK cards are for grown-ups (innuendo, nothing graphic) and are only dealt when the
  * host picks the After Dark cards. To add cards, add lines. Keep each line unique, and keep
- * each end short enough to read from across the room (38 characters at most).
+ * each end short enough to read from across the room (38 characters at most). Add new cards at the
+ * end of a list, so the cards already there keep their numbers (a saved game remembers cards by number).
  */
 
 const FAMILY = `
@@ -323,6 +324,136 @@ Bad name for a cocktail | Great name for a cocktail
 Worst thing to be caught doing | Best thing to be caught doing
 Boring confession | Jaw-dropping confession
 Bad decision | Great story
+Vanilla | Kinky
+Prude | Freak
+Pearl clutcher | Anything goes
+Rated G | Rated X
+Wholesome | Unhinged
+Mildly freaky | Deeply freaky
+Hardly a fetish | Definitely a fetish
+Normal thing to be into | Concerning thing to be into
+Unsexy name | Sexy name
+Unsexy body part | Sexy body part
+Unsexy smell | Sexy smell
+Unsexy outfit | Sexy outfit
+Unsexy sport | Sexy sport
+Unsexy fruit | Sexy fruit
+Unsexy vegetable | Sexy vegetable
+Unsexy cartoon character | Sexy cartoon character
+Unsexy word | Sexy word
+Unsexy dance move | Sexy dance move
+Unsexy laugh | Sexy laugh
+Unsexy voice | Sexy voice
+Unsexy Halloween costume | Sexy Halloween costume
+Innocent emoji | Dirty emoji
+Overrated body part | Underrated body part
+Overrated move in bed | Underrated move in bed
+Overrated aphrodisiac | Underrated aphrodisiac
+Cringe romance trope | Hot romance trope
+Hot in theory | Hot in practice
+Mood killer | Mood setter
+Lights off | Lights on
+Missionary | Kama Sutra
+Quickie | All-nighter
+Netflix and actually chill | Netflix and chill
+Pillow talk | Locker room talk
+Little spoon | Big spoon
+Bad cuddler | Great cuddler
+Bad kisser | Great kisser
+Bad dirty talk | Great dirty talk
+Too serious in bed | Too silly in bed
+Forgivable in bed | Unforgivable in bed
+Dealbreaker in bed | Bonus points in bed
+Awkward sex noise | Hot sex noise
+Bad thing to shout in bed | Good thing to shout in bed
+Bad thing to say after sex | Good thing to say after sex
+Bad bedroom playlist song | Great bedroom playlist song
+Bad sex position name | Great sex position name
+Bad name for a sex toy | Great name for a sex toy
+Bad roleplay scenario | Hot roleplay scenario
+Bad thing to wear to bed | Sexy thing to wear to bed
+Sleeps with socks on | Sleeps naked
+Bad lingerie color | Great lingerie color
+Sweatpants energy | Lingerie energy
+Bad way to be woken up | Best way to be woken up
+Bad thing to find in their nightstand | Good thing to find in their nightstand
+Bad thing to put whipped cream on | Great thing to put whipped cream on
+Bad thing to lick | Good thing to lick
+Boring sex dream | Wild sex dream
+Sex dream you'd admit | Sex dream you'd never admit
+Awkward sex scene | Hot sex scene
+Fine to watch with your parents | Awkward with your parents
+Bad porn parody title | Great porn parody title
+Would flop on OnlyFans | Would make millions on OnlyFans
+Bad OnlyFans niche | Lucrative OnlyFans niche
+Bad strip club name | Great strip club name
+Bad thing to say at a strip club | Good thing to say at a strip club
+Bad sex ed lesson | Useful sex ed lesson
+Low body count | High body count
+Least likely to have a secret kink | Most likely to have a secret kink
+Least likely to have a sex tape | Most likely to have a sex tape
+Last pick for a threesome | First pick for a threesome
+Bad thing to bring to an orgy | Good thing to bring to an orgy
+Bad thing to do in a hot tub | Great thing to do in a hot tub
+Bad hot tub guest | Great hot tub guest
+Bad strip poker player | Great strip poker player
+Bad truth or dare question | Great truth or dare question
+Bad Never Have I Ever | Great Never Have I Ever
+Bad thing to confess drunk | Good thing to confess drunk
+Bad drunk decision | Great drunk decision
+Bad drunk karaoke song | Great drunk karaoke song
+Too drunk | Not drunk enough
+Bad drink to order on a date | Great drink to order on a date
+Bad bachelorette activity | Great bachelorette activity
+Bad thing to sext | Good thing to sext
+Bad emoji to sext with | Great emoji to sext with
+Bad nude angle | Flattering nude angle
+Harmless typo | Catastrophic typo
+Fine to send to the wrong person | Disaster to send to the wrong person
+Bad text to get at 2 a.m. | Great text to get at 2 a.m.
+Bad booty call | Great booty call
+Innocent search history | Clear your history
+Fine on a coworker's screen | Close the laptop now
+Fine to post | Close friends story only
+Easy to buy at the pharmacy | Mortifying to buy at the pharmacy
+Worst noise through hotel walls | Best noise through hotel walls
+Worst person to walk in on you | Least awkward person to walk in on you
+Bad hickey location | Discreet hickey location
+Bad excuse for a hickey | Good excuse for a hickey
+Bad thing to tattoo on your butt | Good thing to tattoo on your butt
+Bad walk of shame outfit | Iconic walk of shame outfit
+Bad dating app photo | Great dating app photo
+Bad dating app bio | Great dating app bio
+Worst opener on a dating app | Best opener on a dating app
+Bad first-date activity | Great first-date activity
+Bad thing to say on a first date | Good thing to say on a first date
+Bad place for a first kiss | Perfect place for a first kiss
+Worst place to pick someone up | Best place to pick someone up
+Bad flirting technique | Great flirting technique
+Can't take a hint | Reads the room
+Bad flirt | Smooth operator
+Bad person to have a crush on | Great person to have a crush on
+Cringe nickname for a partner | Cute nickname for a partner
+Soft launch | Hard launch
+Situationship | Relationship
+One-night stand | Marry them
+Ghosted | Second date
+Too clingy | Too distant
+Bad reason to sleep with someone | Good reason to sleep with someone
+Bad excuse for not calling back | Good excuse for not calling back
+Bad reason to break up | Good reason to break up
+Messy breakup | Clean breakup
+Tolerable ex | Nightmare ex
+Ex you'd go back to | Ex you'd move countries to avoid
+Bad affair alibi | Great affair alibi
+Bad sugar daddy perk | Great sugar daddy perk
+Chaos gremlin | Marriage material
+Hot mess | Has it together
+Bad reason to get married | Good reason to get married
+Bad wedding vow | Great wedding vow
+Bad honeymoon spot | Perfect honeymoon spot
+Cheap motel energy | Five-star suite energy
+Lame party trick | Sexy party trick
 `;
 
 const MAX_END = 38;

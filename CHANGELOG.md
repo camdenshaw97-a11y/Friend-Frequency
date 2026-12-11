@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 (December 11, 2026)
+- The Psychic now picks from five cards each round instead of two. The cards they pass on go back to the bottom of the pile. On phones the five cards sit in a tighter list so they all fit on screen, even on a small phone.
+- In an After Dark game, three of the five are spicy and two are regular, for as long as the spicy ones last.
+- 130 new After Dark cards, all written for this game (210 After Dark cards now, 442 in all). They lean spicier than the first batch: innuendo and dating, nothing graphic.
+- Fixed: skipping or passing a round after the card was picked could put the unpicked card back in the pile twice.
+- `npm test`: 154 checks.
+
 ## 1.0.1 (December 5, 2026)
 - A team can now be a single player (it needed two before), so two people can play one against one.
 - When a team of one has the Psychic, the other team turns the dial for them, the points still go to the Psychic's team, and nobody calls left or right that round. This is worked out from who is on the team at that moment.

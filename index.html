@@ -210,7 +210,7 @@
     var r = S.round, ph = S.phase, my = me.role, who = esc(r.psychicName), h = '', c;
     if (ph === 'pick') {
       if (my === 'psychic') {
-        return role('You are the Psychic', 'Pick the card you want to give a clue for.') + '<div class="opts">' + (S.options || []).map(function (card, i) {
+        return role('You are the Psychic', 'Pick the card you want to give a clue for.') + '<div class="opts' + ((S.options || []).length > 2 ? ' many' : '') + '">' + (S.options || []).map(function (card, i) {
           return '<button class="opt" data-act="pick" data-i="' + i + '"><span>' + esc(card.left) + '</span><i>◀▶</i><span>' + esc(card.right) + '</span></button>';
         }).join('') + '</div>';
       }

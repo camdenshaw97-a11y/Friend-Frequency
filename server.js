@@ -45,7 +45,9 @@ const BUILD = (() => {
 const SPEED = Number(process.env.SPEED_UP) || 1;       // tests run the clocks faster
 const LOCK_MS = 3000;                                  // "locking in 3, 2, 1": time for a teammate to object
 const REVEAL_MIN_MS = 4500;                            // the reveal plays out before anyone can move on
-const CAPTAIN_GRACE_MS = 20000;                        // a host whose phone blinks off keeps the job this long
+const CAPTAIN_GRACE_MS = 20000;
+const OPTIONS = 5;                                     // cards the Psychic chooses between each round
+const DARK_OPTIONS = 3;                                // of those, how many are spicy in an After Dark game                        // a host whose phone blinks off keeps the job this long
 const ROOM_IDLE_MS = 6 * 60 * 60 * 1000;
 const BOOT = Date.now();
 const BACKUP_DELAY_MS = 150;
@@ -176,21 +178,30 @@ function canStart(room) {
 }
 // The pile of cards still to come. A room does not see a card twice until it has been through the whole deck.
 function buildPile(room) {
-  const dark = room.settings.rating === 'dark';
-  const pool = dark ? Deck.ALL : Deck.family;
+  const pool = room.settings.rating === 'dark' ? Deck.ALL : Deck.family;
   const used = new Set(room.used);
   let fresh = pool.filter(c => !used.has(c.id));
   if (fresh.length < 12) { room.used = []; fresh = pool.slice(); }
-  if (!dark) { room.pile = shuffle(fresh.map(c => c.id)); return; }
-  // After Dark: the Psychic is offered one spicy card and one regular card for as long as the spicy ones last.
-  const d = shuffle(fresh.filter(c => c.rating === 'dark').map(c => c.id)), f = shuffle(fresh.filter(c => c.rating !== 'dark').map(c => c.id));
-  const out = [];
-  while (d.length || f.length) { if (d.length) out.push(d.shift()); if (f.length) out.push(f.shift()); }
-  room.pile = out;
+  room.pile = shuffle(fresh.map(c => c.id));
 }
-function drawCard(room) {
-  if (!room.pile.length) buildPile(room);
-  return room.pile.shift();
+// The cards the Psychic chooses between. After Dark: three spicy and two regular, for as long as the spicy ones last.
+function drawOptions(room) {
+  const out = [], dark = room.settings.rating === 'dark';
+  const isDark = id => { const c = Deck.BY_ID.get(id); return !!c && c.rating === 'dark'; };
+  const take = test => {
+    const i = room.pile.findIndex(id => !out.includes(id) && test(id));
+    if (i < 0) return false;
+    out.push(room.pile.splice(i, 1)[0]); return true;
+  };
+  for (let pass = 0; pass < 2 && out.length < OPTIONS; pass++) {
+    if (pass) { buildPile(room); room.pile = room.pile.filter(id => !out.includes(id)); }   // the pile ran low: shuffle a fresh one
+    if (dark) {
+      while (out.filter(isDark).length < DARK_OPTIONS && take(isDark));
+      while (out.length < OPTIONS && out.filter(id => !isDark(id)).length < OPTIONS - DARK_OPTIONS && take(id => !isDark(id)));
+    }
+    while (out.length < OPTIONS && take(() => true));
+  }
+  return shuffle(out);
 }
 function otherTeam(team) { return team === 0 ? 1 : 0; }
 // The players who take turns as Psychic for this turn: one team, or everybody when playing all together.
@@ -226,7 +237,7 @@ function startGame(room) {
   setUpRound(room, order[0]);
   fx(room, 'start');
 }
-// Deal a new round: the next Psychic on that team, and two cards for them to choose between.
+// Deal a new round: the next Psychic on that team, and five cards for them to choose between.
 function setUpRound(room, team, keepNumber) {
   const g = room.game, list = crew(room, g, team), key = g.mode === 'coop' ? 0 : team;
   let psychic = null;
@@ -238,7 +249,7 @@ function setUpRound(room, team, keepNumber) {
   if (!keepNumber) g.n++;
   g.phase = 'pick';
   g.round = {
-    team, psychic: psychic ? psychic.id : null, options: [drawCard(room), drawCard(room)], card: null, target: null,
+    team, psychic: psychic ? psychic.id : null, options: drawOptions(room), card: null, target: null,
     clue: '', spoken: false, dial: Rules.DIAL_START, lockAt: 0, lockBy: '', lr: '', lrBy: '', lrLockAt: 0, result: null, revealedAt: 0
   };
 }
@@ -253,9 +264,8 @@ function redoRound(room, gone) {
 function pickCard(room, i) {
   const g = room.game, r = g.round, id = r.options[i];
   if (id == null) return;
-  const other = r.options[i ? 0 : 1];
-  if (other != null) room.pile.push(other);                    // the card not chosen goes to the bottom of the pile
-  r.card = id; room.used.push(id);
+  for (const other of r.options) if (other != null && other !== id) room.pile.push(other);   // the cards not chosen go to the bottom of the pile
+  r.card = id; r.options = [id]; room.used.push(id);   // the rest are back in the pile, so a skip or redo can't put them in twice
   r.target = round1(Rules.TARGET_MIN + crypto.randomInt((Rules.TARGET_MAX - Rules.TARGET_MIN) * 10 + 1) / 10);
   r.dial = Rules.DIAL_START;
   g.phase = 'clue';
@@ -647,7 +657,7 @@ function handle(ws, m) {
   const r = g.round, role = me ? roleOf(room, g, me) : '';
   if (m.t === 'pick' && g.phase === 'pick' && role === 'psychic') {
     const i = Number(m.i);
-    if (i !== 0 && i !== 1) return;
+    if (!Number.isInteger(i) || i < 0 || i >= r.options.length) return;
     pickCard(room, i);
     return changed(room);
   }
