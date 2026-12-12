@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (December 11, 2026)
+
+**Join a game list**
+- The Game Night page's "Join a game" list no longer offers a room that everyone has left. The `/rooms` list now counts only the phones connected right now, and leaves off a room with no phone and no TV open. Before, a finished or abandoned game stayed on the list, with its old player count, for up to 45 minutes.
+
 ## 1.3.0 (December 11, 2026)
 - "Play to" can now be any number of points from 2 to 99, not just 7, 10 or 15. Tapping it (on the host's phone or the TV) opens a small panel with the three quick choices and a box to type your own number.
 - `npm test`: 155 checks, including made-up numbers being refused and a custom target reaching every screen.
