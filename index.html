@@ -137,7 +137,8 @@
     return '<div class="join-hero">' + G.logo('big') + '<p>One clue. One dial. Find out how well your friends can read your mind.</p></div>' +
       '<form class="panel stack" id="joinForm" autocomplete="off">' +
       '<label class="field">Game code<input class="code" id="code" inputmode="text" maxlength="4" autocapitalize="characters" placeholder="ABCD" value="' + esc(urlCode) + '"></label>' +
-      '<label class="field">Your name<input id="name" maxlength="14" autocapitalize="words" placeholder="Name" value="' + esc(G.store.get('ff.name', '')) + '"></label>' +
+      '<label class="field">Your name<input id="name" data-gnp-name maxlength="14" autocapitalize="words" placeholder="Name" value="' + esc(G.store.get('ff.name', '')) + '"></label>' +
+      '<div class="gnp-slot"></div>' +
       '<div class="err">' + esc(joinErr) + '</div>' +
       '<button class="btn primary wide" type="submit">Join the game</button></form>' +
       '<div class="or">or</div>' +
@@ -313,7 +314,8 @@
   }
   function startSheet() {
     var tvUrl = location.host + '/tv';
-    var w = G.sheet('<label class="field">Your name<input id="hostName" maxlength="14" autocapitalize="words" placeholder="Name" value="' + esc(G.store.get('ff.name', '')) + '"></label>' +
+    var w = G.sheet('<label class="field">Your name<input id="hostName" data-gnp-name maxlength="14" autocapitalize="words" placeholder="Name" value="' + esc(G.store.get('ff.name', '')) + '"></label>' +
+      '<div class="gnp-slot"></div>' +
       '<div class="err" id="hostErr"></div><div class="label" style="margin:.2em 0 .5em">How are you playing?</div><div class="stack">' +
       '<button class="way" data-w="phones"><b>Phones only</b><span>No TV needed. Everyone gets the dial on their own phone.</span></button>' +
       '<button class="way" data-w="tv"><b>On a TV, with phones</b><span>The dial goes on the big screen for the whole room.</span></button></div>', 'Start a new game');
@@ -327,7 +329,7 @@
       var name = $('#hostName', w).value.trim();
       if (!name) { $('#hostErr', w).textContent = 'Type a name first.'; return $('#hostName', w).focus(); }
       G.store.set('ff.name', name);
-      act({ t: 'host', name: name });
+      act({ t: 'host', name: name, gnp: window.GNP ? GNP.token() : '' });
     });
   }
   function menuSheet() {
@@ -459,7 +461,7 @@
     if (code.length !== 4) { joinErr = 'The code is four letters.'; lastHtml = null; return draw(); }
     if (!name) { joinErr = 'Type a name first.'; lastHtml = null; return draw(); }
     urlCode = code; G.store.set('ff.name', name); joinErr = '';
-    act({ t: 'join', code: code, name: name });
+    act({ t: 'join', code: code, name: name, gnp: window.GNP ? GNP.token() : '' });
   });
   app.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return;

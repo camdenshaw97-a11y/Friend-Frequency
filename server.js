@@ -24,6 +24,7 @@ const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const Rules = require('./rules');
 const Deck = require('./deck');
+const Profiles = require('./profiles');
 
 const PORT = process.env.PORT || 3000;
 const PUB = __dirname;
@@ -382,6 +383,28 @@ function finish(room) {
   }
   setAwards(room);
   fx(room, 'over', { won: g.mode === 'coop' ? g.verdict.won : true });
+  reportProfiles(room);
+}
+// Save the game to the stats of players who played as their Game Night profile. In teams, the top
+// team wins (a tie is a win for both). In co-op the table wins or loses together.
+function reportProfiles(room) {
+  const g = room.game;
+  if (!g || g.reported) return;
+  g.reported = true;
+  const coop = g.mode === 'coop', ps = [...room.players.values()].filter(p => p.stats);
+  const teamName = id => ((room.teams || []).find(t => t.id === id) || {}).name || String(id);
+  Profiles.report({
+    game: 'frequency', room: room.code, kind: coop ? 'coop' : 'versus', bots: false, humans: ps.length, meta: { mode: g.mode },
+    players: ps.map(p => {
+      const out = { gnp: p.gnp, stats: { points: p.stats.pts, turns: p.stats.turns, bullseyes: p.stats.bulls } };
+      if (coop) { out.won = !!g.verdict.won; out.score = g.coop.score; out.stats.coop = g.coop.score; }
+      else {
+        out.won = g.winners.includes(p.team); out.team = teamName(p.team); out.score = g.scores[p.team];
+        out.place = g.scores[p.team] >= Math.max(g.scores[0], g.scores[1]) ? 1 : 2;
+      }
+      return out;
+    })
+  });
 }
 function setAwards(room) {
   const g = room.game, awards = [], H = g.history;
@@ -461,7 +484,7 @@ function packRoom(room) {
   const data = {
     v: 1, at: Date.now(), code: room.code, adminToken: room.adminToken, hostKind: room.hostKind, settings: room.settings, teams: room.teams,
     captainId: room.captainId, used: room.used, pile: room.pile, blocked: room.blocked, game: room.game,
-    players: [...room.players.values()].map(p => ({ id: p.id, token: p.token, name: p.name, team: p.team, joinedAt: p.joinedAt, stats: p.stats || null, admin: !!p.admin }))
+    players: [...room.players.values()].map(p => ({ id: p.id, token: p.token, name: p.name, team: p.team, joinedAt: p.joinedAt, stats: p.stats || null, admin: !!p.admin, gnp: p.gnp || '' }))
   };
   const plain = zlib.deflateRawSync(Buffer.from(JSON.stringify(data)));
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', BACKUP_KEY, iv);
@@ -581,6 +604,7 @@ function handle(ws, m) {
     const name = clean(m.name, 14);
     if (!name) return send(ws, { t: 'nope', why: 'name', msg: 'Type a name first.' });
     const room = newRoom('phone'), p = newPlayer(room, name);
+    p.gnp = Profiles.token(m.gnp);
     room.captainId = p.id;
     return seat(ws, room, p);
   }
@@ -592,6 +616,7 @@ function handle(ws, m) {
     if (m.t === 'rejoin') {
       const p = room.players.get(String(m.id));
       if (!p || p.token !== m.token) return send(ws, { t: 'nope', why: 'noseat' });
+      if (Profiles.token(m.gnp)) p.gnp = Profiles.token(m.gnp);
       return seat(ws, room, p);
     }
     const name = clean(m.name, 14);
@@ -600,10 +625,12 @@ function handle(ws, m) {
     const same = [...room.players.values()].find(p => p.name.toLowerCase() === name.toLowerCase());
     if (same) {
       if (same.connected) return send(ws, { t: 'nope', why: 'taken', msg: 'Someone is already playing as ' + same.name + '.' });
+      same.gnp = Profiles.token(m.gnp) || same.gnp || '';
       return seat(ws, room, same);                                   // came back on a fresh browser: same name takes the seat
     }
     if (room.players.size >= Rules.MAX_PLAYERS) return send(ws, { t: 'nope', why: 'full', msg: 'This game is full.' });
     const p = newPlayer(room, name);
+    p.gnp = Profiles.token(m.gnp);
     fx(room, 'join');
     return seat(ws, room, p);
   }
