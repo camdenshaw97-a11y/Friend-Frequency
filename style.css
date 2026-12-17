@@ -334,3 +334,6 @@ body.tv .sheet-wrap { align-items: center; font-size: 1.25em; }
 .rung { display: flex; justify-content: space-between; gap: .6em; padding: .34em .7em; border-radius: .7em; font-weight: 700; color: var(--mist); font-size: 1.02em; line-height: 1.15; }
 .rung b { font-family: var(--display); font-weight: 400; }
 .rung.on { background: var(--tc); color: var(--ti); }
+
+/* Narrow phones: a slightly smaller logo in the top bar, so the code and all three buttons fit. */
+@media (max-width: 420px) { .bar .logo { font-size: 1.02em; } }
