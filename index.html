@@ -43,7 +43,7 @@
       waiting = false; rejoinTries = 0; joinErr = ''; G.closeSheets();
       return;
     }
-    if (m.t === 'state') { S = m; G.sync(m); draw(); return refreshAdmin(); }
+    if (m.t === 'state') { S = m; window.__S = S; G.sync(m); draw(); return refreshAdmin(); }
     if (m.t === 'dial') { if (S && S.round) { S.round.dial = m.v; if (!dialCtl || !dialCtl.held()) G.setNeedle(app, m.v); } return; }
     if (m.t === 'backup') { backup = { code: m.code, blob: m.blob }; return G.store.set('ff.backup', backup); }
     if (m.t === 'restored') { return m.ok ? rejoin() : setTimeout(rejoin, 2000); }
@@ -492,5 +492,6 @@
   draw();
 })();
 </script>
+<script src="/guide.js" data-id="frequency"></script>
 </body>
 </html>
