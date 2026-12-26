@@ -29,7 +29,7 @@ const Profiles = require('./profiles');
 const PORT = process.env.PORT || 3000;
 const PUB = __dirname;
 const FONTS = ['righteous.woff2', 'outfit-400.woff2', 'outfit-500.woff2', 'outfit-700.woff2', 'outfit-800.woff2'];
-const PAGES = ['index.html', 'tv.html', 'common.js', 'rules.js', 'style.css'];
+const PAGES = ['index.html', 'tv.html', 'common.js', 'guide.js', 'rules.js', 'style.css'];
 const PAGE_FILES = new Set(PAGES.concat(FONTS, ['icon.svg']));
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

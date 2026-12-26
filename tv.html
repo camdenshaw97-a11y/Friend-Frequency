@@ -31,7 +31,7 @@
       if (m.t === 'hosting') { if (!host || host.code !== m.code) host = { code: m.code, token: m.token }; G.store.set('ff.tv', host); return; }
       if (m.t === 'watching') { watchTries = 0; return; }
       if (m.t === 'backup') { if (host && host.code === m.code) { host.blob = m.blob; G.store.set('ff.tv', host); } return; }
-      if (m.t === 'state') { S = m; G.sync(m); return draw(); }
+      if (m.t === 'state') { S = m; window.__S = S; G.sync(m); return draw(); }
       if (m.t === 'dial') { if (S && S.round) { S.round.dial = m.v; G.setNeedle(stage, m.v); } return; }
       if (m.t === 'nope') {
         if (m.why === 'noroom' && host && host.watch) {
@@ -257,5 +257,6 @@
   });
 })();
 </script>
+<script src="/guide.js" data-id="frequency"></script>
 </body>
 </html>
