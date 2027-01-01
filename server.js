@@ -436,7 +436,7 @@ function publicState(room) {
   const teams = room.teams.map(t => ({ id: t.id, name: t.name, score: g && g.mode === 'teams' ? g.scores[t.id] : 0, players: teamPlayers(room, t.id).map(pub) }));
   const s = {
     t: 'state', now: Date.now(), speed: SPEED, code: room.code, phase: g ? g.phase : 'lobby', mode, settings: room.settings, hostKind: room.hostKind,
-    tvOn: room.tvs.size > 0, teams, everyone: everyone(room).map(pub), captainId: room.captainId, startError: g ? '' : canStart(room), count: room.players.size
+    tvOn: Ended.screens(room.tvs) > 0, teams, everyone: everyone(room).map(pub), captainId: room.captainId, startError: g ? '' : canStart(room), count: room.players.size
   };
   if (g) {
     const r = g.round, psychic = r && room.players.get(r.psychic);
